@@ -3,7 +3,7 @@
  * 100% Offline Capability, Instant (<0.05s) App Launch, and Resilient Asset Caching.
  */
 
-const CACHE_NAME = 'spendorio-v2.3.7';
+const CACHE_NAME = 'spendorio-v2.3.8';
 
 // Core assets required to run Spendorio completely offline
 const STATIC_ASSETS = [
@@ -29,11 +29,11 @@ const STATIC_ASSETS = [
   './js/reports.js',
   './js/charts.js',
   './js/app.js',
-  './icons/favicon-32.png',
-  './icons/apple-touch-icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
+  './icons/spendorio-logo-32.png',
+  './icons/spendorio-logo-apple.png',
+  './icons/spendorio-logo-192.png',
+  './icons/spendorio-logo-512.png',
+  './icons/spendorio-logo-maskable-512.png',
   './img/profile.jpg',
   './images/login-bg.jpg',
   './images/bg-savings.jpg',

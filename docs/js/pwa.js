@@ -156,7 +156,7 @@
     // Download direct Windows Desktop Shortcut (.url file)
     downloadDesktopShortcut() {
       try {
-        const content = "[InternetShortcut]\r\nURL=https://mukilan-v.github.io/Spendorio.App/\r\nIconIndex=0\r\nIconFile=https://mukilan-v.github.io/Spendorio.App/icons/spendorio.ico?v=20261203_opt5\r\n";
+        const content = "[InternetShortcut]\r\nURL=https://mukilan-v.github.io/Spendorio.App/\r\nIconIndex=0\r\nIconFile=https://mukilan-v.github.io/Spendorio.App/icons/spendorio-logo.ico\r\n";
         const blob = new Blob([content], { type: 'application/octet-stream' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
