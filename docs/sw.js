@@ -3,7 +3,7 @@
  * 100% Offline Capability, Instant (<0.05s) App Launch, and Resilient Asset Caching.
  */
 
-const CACHE_NAME = 'spendorio-v2.3.6';
+const CACHE_NAME = 'spendorio-v2.3.7';
 
 // Core assets required to run Spendorio completely offline
 const STATIC_ASSETS = [
@@ -154,8 +154,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Scripts and Stylesheets: Network-First with instant cached fallback
-  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+  // 3. Scripts, Stylesheets, and Manifest: Network-First with instant cached fallback
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('manifest.json')) {
     event.respondWith(
       (async () => {
         try {
@@ -182,7 +182,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then((cachedResponse) => {
+    caches.match(request, { ignoreSearch: !url.search }).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
@@ -195,8 +195,9 @@ self.addEventListener('fetch', (event) => {
           cache.put(request, responseClone);
         });
         return networkResponse;
-      }).catch(() => {
-        return new Response('', { status: 408, statusText: 'Offline' });
+      }).catch(async () => {
+        const offlineFallback = await caches.match(request, { ignoreSearch: true });
+        return offlineFallback || new Response('', { status: 408, statusText: 'Offline' });
       });
     })
   );
