@@ -714,14 +714,6 @@ const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(` Mobile 4G/5G:  ${tunnelUrl}                      `);
   }
   console.log(`====================================================`);
-
-  // Auto-refresh desktop phone link
-  try {
-    const updateScript = path.join(__dirname, 'scripts', 'update_phone_link.js');
-    if (fs.existsSync(updateScript)) {
-      require(updateScript);
-    }
-  } catch {}
 });
 
 // Keep connection sockets alive and responsive under heavy concurrent requests

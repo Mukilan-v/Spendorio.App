@@ -9,10 +9,8 @@ if %errorlevel% neq 0 (
     timeout /t 5 /nobreak >nul
 )
 
-:: 2. Start Cloudflare mobile tunnel if not already running
+:: 2. Start Cloudflare mobile tunnel if not already running (desktop shortcut creation disabled)
 tasklist /FI "IMAGENAME eq cloudflared.exe" 2>nul | findstr /I "cloudflared.exe" >nul
 if %errorlevel% neq 0 (
     start "" /B .\cloudflared.exe tunnel --protocol http2 --url http://127.0.0.1:3000 --logfile tunnel.log
-    timeout /t 3 /nobreak >nul
-    start "" /B "C:\Program Files\nodejs\node.exe" scripts/update_phone_link.js
 )
