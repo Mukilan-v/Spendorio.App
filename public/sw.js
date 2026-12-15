@@ -3,7 +3,7 @@
  * 100% Offline Capability, Instant (<0.05s) App Launch, and Resilient Asset Caching.
  */
 
-const CACHE_NAME = 'spendorio-v2.4.10';
+const CACHE_NAME = 'spendorio-v2.4.11';
 
 // Core assets required to run Spendorio completely offline
 const STATIC_ASSETS = [

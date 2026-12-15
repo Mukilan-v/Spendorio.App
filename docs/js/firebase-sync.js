@@ -539,15 +539,31 @@
         const mergedIncomes = this.mergeEntitiesById(localIncomes, cloudIncomes, activeDeletedIds);
         const mergedSettings = { ...cloudSettings, ...localSettings };
 
+        const localProfile = (window.auth && window.auth.currentUser && (!window.storage || !window.storage.isCurrentGuest || !window.storage.isCurrentGuest()))
+          ? window.auth.currentUser
+          : null;
+        const localProfileTs = Number((localProfile && localProfile.profileUpdatedAt) || 0);
+        const cloudProfileTs = Number((cloudProfile && cloudProfile.profileUpdatedAt) || 0);
+        const shouldApplyCloudProfile = !!(cloudProfile && (
+          cloudProfileTs > localProfileTs ||
+          (!localProfile || (!localProfile.profileImage && cloudProfile.profileImage))
+        ));
+        const profileChangedInCloud = !!(localProfile && (
+          !cloudProfile ||
+          localProfileTs > cloudProfileTs ||
+          ((localProfile.profileImage || '') !== (cloudProfile.profileImage || '') && localProfileTs >= cloudProfileTs) ||
+          (localProfile.fullName || '') !== (cloudProfile.fullName || '')
+        ));
+
         const deletedArr = Array.from(activeDeletedIds).sort();
         const preLocalSig = JSON.stringify([localTasks, localExpenses, localIncomes]);
         const mergedSig = JSON.stringify([mergedTasks, mergedExpenses, mergedIncomes]);
         const cloudSig = cloudData ? JSON.stringify([cloudTasks, cloudExpenses, cloudIncomes]) : null;
         const localChanged = preLocalSig !== mergedSig;
-        const cloudChanged = cloudData === null || cloudSig !== mergedSig || cloudDeletedIds.length !== deletedArr.length;
+        const cloudChanged = cloudData === null || cloudSig !== mergedSig || cloudDeletedIds.length !== deletedArr.length || profileChangedInCloud;
 
-        // 3. Apply to Local Storage & UI ONLY when local data actually changed (avoids redrawing DOM & charts when idle)
-        if (localChanged || cloudProfile) {
+        // 3. Apply to Local Storage & UI ONLY when local data or newer cloud profile changed
+        if (localChanged || shouldApplyCloudProfile) {
           if (window.storage) {
             window.storage._isSyncingFromCloud = true;
             try {
@@ -556,7 +572,7 @@
                 window.storage.saveTasks(mergedTasks);
                 window.storage.saveIncomes(mergedIncomes);
               }
-              if (cloudProfile && window.auth && typeof window.auth.applyCloudProfile === 'function') {
+              if (shouldApplyCloudProfile && window.auth && typeof window.auth.applyCloudProfile === 'function') {
                 window.auth.applyCloudProfile(cloudProfile);
               }
             } finally {
@@ -638,7 +654,8 @@
           dob: window.auth.currentUser.dob || '',
           email: window.auth.currentUser.email || '',
           phone: window.auth.currentUser.phone || '',
-          profileImage: window.auth.currentUser.profileImage || ''
+          profileImage: window.auth.currentUser.profileImage || '',
+          profileUpdatedAt: window.auth.currentUser.profileUpdatedAt || 0
         } : null
       };
 

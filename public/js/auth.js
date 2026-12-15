@@ -853,7 +853,8 @@ class AuthManager {
       dob: cleanDob,
       email: email,
       phone: phone,
-      profileImage: this._tempProfileImage !== undefined ? this._tempProfileImage : (this.currentUser.profileImage || '')
+      profileImage: this._tempProfileImage !== undefined ? this._tempProfileImage : (this.currentUser.profileImage || ''),
+      profileUpdatedAt: Date.now()
     };
 
     // Update currentUser in memory
@@ -903,6 +904,7 @@ class AuthManager {
 
     // Update all badges and previews
     this.updateUserProfileBadges();
+    this.updateSettingsProfileCard();
 
     // Refresh storage metrics and views
     if (window.app) window.app.updateSummaryMetrics();
@@ -914,8 +916,9 @@ class AuthManager {
 
     // Trigger cloud sync for profile update
     if (typeof window.markLocalUpdated === "function") window.markLocalUpdated();
-    if (updatedUser.firebaseUid && window.FirebaseSync && typeof window.FirebaseSync.pushLocalData === "function") {
-      window.FirebaseSync.pushLocalData(true);
+    const fsync = window.firebaseSync || window.FirebaseSync;
+    if (updatedUser.firebaseUid && fsync && typeof fsync.pushLocalData === "function") {
+      fsync.pushLocalData(true);
     }
 
     if (window.app && window.app.showToast) {
@@ -927,36 +930,63 @@ class AuthManager {
     }
   }
 
-    applyCloudProfile(profileData) {
+  applyCloudProfile(profileData) {
     if (!profileData) return;
     try {
-      // 1. Update matching local user in storage
+      const cloudTs = Number(profileData.profileUpdatedAt || 0);
+      const localTs = Number((this.currentUser && this.currentUser.profileUpdatedAt) || 0);
+      const isCloudNewer = cloudTs > localTs;
+
+      const mergeProfile = (base) => {
+        const merged = { ...base };
+        if (isCloudNewer || !merged.fullName) merged.fullName = profileData.fullName || merged.fullName || '';
+        if (isCloudNewer || !merged.username) merged.username = profileData.username || merged.username || '';
+        if (isCloudNewer || !merged.dob) merged.dob = profileData.dob || merged.dob || '';
+        if (isCloudNewer || !merged.email) merged.email = profileData.email || merged.email || '';
+        if (isCloudNewer || !merged.phone) merged.phone = profileData.phone || merged.phone || '';
+        if (isCloudNewer) {
+          if (profileData.profileImage || cloudTs > localTs) {
+            merged.profileImage = profileData.profileImage !== undefined ? profileData.profileImage : (merged.profileImage || '');
+          }
+        } else if (!merged.profileImage && profileData.profileImage) {
+          merged.profileImage = profileData.profileImage;
+        }
+        if (cloudTs > (merged.profileUpdatedAt || 0)) {
+          merged.profileUpdatedAt = cloudTs;
+        }
+        return merged;
+      };
+
+      // 1. Update matching local user in storage (match by UID, ID, email, or username)
       const users = this.getLocalUsers();
-      const uIdx = users.findIndex(u => u.username && profileData.username && u.username.toLowerCase() === profileData.username.toLowerCase());
+      const uIdx = users.findIndex(u =>
+        (this.currentUser && u.id === this.currentUser.id) ||
+        (this.currentUser && this.currentUser.firebaseUid && u.firebaseUid === this.currentUser.firebaseUid) ||
+        (u.email && profileData.email && u.email.toLowerCase() === profileData.email.toLowerCase()) ||
+        (u.username && profileData.username && u.username.toLowerCase() === profileData.username.toLowerCase())
+      );
       if (uIdx !== -1) {
-        users[uIdx] = { ...users[uIdx], ...profileData };
+        users[uIdx] = mergeProfile(users[uIdx]);
         this.saveLocalUsers(users);
       }
 
-      // 2. If user is currently logged in, update currentUser
+      // 2. If user is currently logged in, update currentUser without clobbering newer local edits
       if (this.currentUser) {
-        if (!profileData.username || (this.currentUser.username && this.currentUser.username.toLowerCase() === profileData.username.toLowerCase())) {
-          this.currentUser = { ...this.currentUser, ...profileData };
-          
-          // Update localStorage session
-          const lSess = localStorage.getItem(this.STORAGE_KEYS.SESSION);
-          if (lSess) {
-            const s = JSON.parse(lSess);
-            s.user = this.currentUser;
-            localStorage.setItem(this.STORAGE_KEYS.SESSION, JSON.stringify(s));
-          }
-          // Update sessionStorage session
-          const sSess = sessionStorage.getItem(this.STORAGE_KEYS.SESSION);
-          if (sSess) {
-            const s = JSON.parse(sSess);
-            s.user = this.currentUser;
-            sessionStorage.setItem(this.STORAGE_KEYS.SESSION, JSON.stringify(s));
-          }
+        this.currentUser = mergeProfile(this.currentUser);
+
+        // Update localStorage session
+        const lSess = localStorage.getItem(this.STORAGE_KEYS.SESSION);
+        if (lSess) {
+          const s = JSON.parse(lSess);
+          s.user = this.currentUser;
+          localStorage.setItem(this.STORAGE_KEYS.SESSION, JSON.stringify(s));
+        }
+        // Update sessionStorage session
+        const sSess = sessionStorage.getItem(this.STORAGE_KEYS.SESSION);
+        if (sSess) {
+          const s = JSON.parse(sSess);
+          s.user = this.currentUser;
+          sessionStorage.setItem(this.STORAGE_KEYS.SESSION, JSON.stringify(s));
         }
       }
     } catch (e) {
@@ -1820,6 +1850,7 @@ class AuthManager {
           fullName: (foundLocal && foundLocal.fullName) || fb.displayName || derivedUsername,
           dob: (foundLocal && foundLocal.dob) || '',
           profileImage: (foundLocal && foundLocal.profileImage) || '',
+          profileUpdatedAt: (foundLocal && foundLocal.profileUpdatedAt) || 0,
           isOfflineOnly: false,
           createdAt: (foundLocal && foundLocal.createdAt) || new Date().toISOString()
         };
@@ -1924,6 +1955,7 @@ class AuthManager {
       fullName: user.fullName || user.username || 'User',
       dob: user.dob || '',
       profileImage: user.profileImage || '',
+      profileUpdatedAt: user.profileUpdatedAt || 0,
       isOwner: false,
       isGuest: false,
       idToken: user.idToken || '',
